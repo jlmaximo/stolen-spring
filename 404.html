@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found · Stolen Spring</title>
+<script>
+// Os endereços de quando o guia era só em português (guia/, onde-achar/...) agora ficam em pt-br/.
+(function () {
+  var velho = location.pathname.match(/^(.*?\/)((?:guia|mapas|lugares|novidades|dificuldade|mecanicas|onde-achar|treinadores|lendarios|fada|presentes|evolucoes|itens|clima|eventos|seguidores)(?:\/.*)?)$/);
+  if (velho && velho[1].indexOf("/pt-br/") < 0) location.replace(velho[1] + "pt-br/" + velho[2] + location.hash);
+})();
+</script>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 14px; padding: 24px; box-sizing: border-box; text-align: center;
+    font: 17px/1.55 "Segoe UI", system-ui, sans-serif; background: #1b2033; color: #eef1f8; }
+  h1 { margin: 0; font-size: 34px; line-height: 1.15; }
+  p { margin: 0 auto; max-width: 34em; color: #c6cde0; }
+  div { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 8px; }
+  a { background: #ffcf5c; color: #20190a; font-weight: 650; text-decoration: none; border-radius: 10px; padding: 11px 20px; }
+  a + a { background: none; color: #eef1f8; box-shadow: inset 0 0 0 1px #ffffff55; }
+</style>
+</head>
+<body>
+<h1>Page not found</h1>
+<p>This page doesn't exist, or its address changed.</p>
+<p lang="pt-BR">Esta página não existe, ou mudou de endereço.</p>
+<div><a id="en" href="index.html">Go to the guide</a><a id="pt" href="pt-br/index.html" lang="pt-BR" hreflang="pt-BR">Ir para o guia em português</a></div>
+<script>
+(function () {
+  var base = /\.github\.io$/.test(location.hostname) ? "/" + location.pathname.split("/")[1] + "/" : "/";
+  document.getElementById("en").href = base;
+  document.getElementById("pt").href = base + "pt-br/";
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,7 @@
-// Tema, busca (Ctrl K) e filtros do guia. Nada sai do navegador: o "Feito" fica no localStorage.
+// Tema, idioma, busca (Ctrl K) e filtros do guia. Nada sai do navegador: o "Feito" fica no localStorage.
+// RAIZ é a raiz do idioma (inglês em cima, português em pt-br/); ARQ, a dos arquivos, que são os mesmos nos dois.
 (function () {
+  const EN = document.documentElement.lang === "en", T = (pt, en) => EN ? en : pt;
   const tema = document.getElementById("tema");
   tema.value = localStorage.getItem("tema") || "auto";
   tema.onchange = () => { localStorage.setItem("tema", tema.value); document.documentElement.dataset.theme = tema.value; };
@@ -11,6 +13,11 @@
   marca();
   document.querySelectorAll(`[data-dia="${new Date().getDay()}"]`).forEach(e => e.classList.add("hoje"));
 
+  // ---- o botão de idioma abre a mesma página, no mesmo ponto
+  const outro = document.querySelector(".idioma a"), sem = outro.getAttribute("href"), ponto = () => { outro.href = sem + location.hash; };
+  addEventListener("hashchange", ponto);
+  ponto();
+
   // ---- cenas em movimento da página inicial: pausar e continuar
   const pausa = document.querySelector(".pausa");
   if (pausa) {
@@ -19,12 +26,13 @@
     pausa.onclick = () => {
       const parada = im.getAttribute("src") !== anda;
       im.src = parada ? anda : im.dataset.parada;
-      pausa.textContent = parada ? "Pausar" : "Continuar";
+      pausa.textContent = parada ? T("Pausar", "Pause") : T("Continuar", "Play");
     };
   }
 
   // ---- menu: abre já mostrando a página de agora; no telefone, tocar fora ou apertar Esc fecha
   const lado = document.querySelector(".side"), atual = lado.querySelector("[aria-current]"), corpo = document.body;
+  if (matchMedia("(max-width: 560px)").matches) lado.prepend(tema);                             // no telefone, o tema fica dentro do menu
   if (atual) lado.scrollTop = atual.getBoundingClientRect().top - lado.getBoundingClientRect().top - lado.clientHeight / 2;
   document.addEventListener("click", e => {
     if (corpo.classList.contains("nav-open") && !e.target.closest(".side, .menu")) { e.preventDefault(); e.stopPropagation(); corpo.classList.remove("nav-open"); }
@@ -40,7 +48,7 @@
   let carregou = false, paginas;
   window.abrirBusca = function () {
     modal.hidden = false; q.value = ""; res.innerHTML = ""; q.focus();
-    if (!carregou) { const s = document.createElement("script"); s.src = RAIZ + "assets/busca.js"; s.onload = () => q.oninput(); document.head.appendChild(s); carregou = true; }
+    if (!carregou) { const s = document.createElement("script"); s.src = ARQ + T("assets/busca.js", "assets/search.js"); s.onload = () => q.oninput(); document.head.appendChild(s); carregou = true; }
   };
   const fechar = () => { modal.hidden = true; corpo.classList.remove("nav-open"); };
   modal.onclick = e => { if (e.target === modal) fechar(); };
@@ -52,7 +60,9 @@
   const limpo = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, " ");
   const junta = s => limpo(s).replace(/ +/g, " ").trim(), html = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const comeca = (texto, w) => (" " + texto).indexOf(" " + w);                                  // onde uma palavra começa assim (-1 = não tem)
-  const PEQUENAS = new Set("a o as os e de da do das dos em no na nos nas um uma com para pra por que como onde qual quais quando quem feira".split(" "));
+  const PEQUENAS = new Set(T("a o as os e de da do das dos em no na nos nas um uma com para pra por que como onde qual quais quando quem feira",
+    "a an the and or of in on at to for from with by is are do does i you my how what where which when who get find").split(" "));
+  const onde = p => p.o || p.u;                                                                  // o endereço em português, que é o mesmo nos dois idiomas
   const GERAIS = /^(index|patch\/|novidades\/|guia\/index|faq\/)/;                              // falam de tudo um pouco: ficam por último
   const ANTES = [/^treinadores/, /^lendarios/, /^onde-achar/, /^guia/, /^mapas/], vez = u => { const i = ANTES.findIndex(r => r.test(u)); return i < 0 ? 9 : i; };
   const cod = s => encodeURIComponent(s).replace(/-/g, "%2D");
@@ -62,20 +72,21 @@
     const frase = new RegExp("(^| )(" + todas.join(" +") + ")(?= |$)"), maior = [...ws].sort((a, b) => b.length - a.length)[0], achados = [];
     for (const g of paginas) {
       const m = g.x.match(frase), igual = g.h.indexOf(pedido), perto = igual >= 0 ? igual : g.h.findIndex(tem);
-      const nota = g.t === pedido ? 0 : igual >= 0 && !/^(mapas|eventos)\//.test(g.p.u) ? 1 : tem(g.t) || tem(g.k) ? 2 : perto >= 0 ? 3 : m ? 4 : tem(g.t + " " + g.x) ? 5 : 9;
+      const nota = g.t === pedido ? 0 : igual >= 0 && !/^(mapas|eventos)\//.test(onde(g.p)) ? 1 : tem(g.t) || tem(g.k) ? 2 : perto >= 0 ? 3 : m ? 4 : tem(g.t + " " + g.x) ? 5 : 9;
       if (nota > 8) continue;
       const i = m ? m.index + m[1].length : comeca(g.x, maior), x = g.p.x;
       const trecho = i < 0 ? x.slice(0, 90) : (i > 40 ? "… " + x.slice(i - 40, i + 80).replace(/^\S*\s/, "") : x.slice(0, i + 80));
       // a página abre já na palavra procurada; "Onde achar cada Pokémon", já filtrada por ela
       let ali = "";
-      if (g.p.u.startsWith("onde-achar/")) { const f = (pesam.length ? pesam : todas).filter(w => comeca(g.t, w) < 0 && comeca(g.x, w) >= 0); if (f.length) ali = "#busca=" + cod(f.join(" ")); }
+      if (onde(g.p).startsWith("onde-achar/")) { const f = (pesam.length ? pesam : todas).filter(w => comeca(g.t, w) < 0 && comeca(g.x, w) >= 0); if (f.length) ali = "#busca=" + cod(f.join(" ")); }
       else if (nota === 1 || nota === 3) ali = "#:~:text=" + cod(g.p.h[perto]);
       else if (nota > 1 && i >= 0) ali = "#:~:text=" + cod(m ? x.slice(i, i + m[2].length) : x.slice(i).match(/^[^\s.,;:!?()"“”]+/)[0]);
-      achados.push({ g, ali, nota: nota > 2 && GERAIS.test(g.p.u) ? nota + 4 : nota, trecho: trecho.replace(/\s\S*$/, " …") });
+      achados.push({ g, ali, nota: nota > 2 && GERAIS.test(onde(g.p)) ? nota + 4 : nota, trecho: trecho.replace(/\s\S*$/, " …") });
     }
-    return achados.sort((a, b) => a.nota - b.nota || vez(a.g.p.u) - vez(b.g.p.u) || a.g.i - b.g.i);
+    return achados.sort((a, b) => a.nota - b.nota || vez(onde(a.g.p)) - vez(onde(b.g.p)) || a.g.i - b.g.i);
   }
-  const VA = [["onde-achar/index.html", "Onde achar cada Pokémon"], ["treinadores/index.html", "Treinadores"], ["guia/index.html", "Guia da aventura"], ["patch/index.html", "Aplicar o patch"]];
+  const VA = EN ? [["where-to-find/index.html", "Where to find each Pokémon"], ["trainers/index.html", "Trainers"], ["guide/index.html", "Adventure guide"], ["patch/index.html", "Apply the patch"]]
+    : [["onde-achar/index.html", "Onde achar cada Pokémon"], ["treinadores/index.html", "Treinadores"], ["guia/index.html", "Guia da aventura"], ["patch/index.html", "Aplicar o patch"]];
   q.oninput = () => {
     const pedido = junta(q.value);
     if (!pedido || !window.BUSCA) { res.innerHTML = ""; return; }
@@ -83,7 +94,8 @@
     let achados = procura(pedido, false);
     if (!achados.length) achados = procura(pedido, true);
     res.innerHTML = achados.slice(0, 20).map(a => `<li><a href="${RAIZ}${a.g.p.u}${a.ali}">${html(a.g.p.t)}<small>${html(a.trecho)}</small></a></li>`).join("") ||
-      "<li><small>Nada encontrado. Tente só o nome do Pokémon, da pessoa, do item ou do lugar, ou vá direto:</small></li>" +
+      "<li><small>" + T("Nada encontrado. Tente só o nome do Pokémon, da pessoa, do item ou do lugar, ou vá direto:",
+        "Nothing found. Try just the name of the Pokémon, person, item or place, or go straight to:") + "</small></li>" +
       VA.map(([u, t]) => `<li><a href="${RAIZ}${u}">${t}</a></li>`).join("");
   };
   q.onkeydown = e => { if (e.key === "Enter") { const a = res.querySelector("a"); if (a) location.href = a.href; } };
@@ -98,7 +110,7 @@
       let vis = 0;
       for (const i of itens) { i.el.hidden = frase ? !i.x.includes(termo) : !ws.every(w => i.x.includes(w)); vis += !i.el.hidden; }
       for (const r of document.querySelectorAll(".regiao")) r.hidden = !r.querySelector("[data-onde]:not([hidden])");
-      conta.textContent = termo ? `${vis / 2} de ${itens.length / 2}` : "";      // cada um está duas vezes: Visual e Lista
+      conta.textContent = termo ? `${vis / 2} ${T("de", "of")} ${itens.length / 2}` : "";      // cada um está duas vezes: Visual e Lista
     };
     const pedido = () => {
       const m = location.hash.match(/^#busca=(.+)/);
@@ -127,7 +139,7 @@
       const mostra = (tipoOk && !(fesc.checked && feita)) || location.hash === "#" + id;
       el.hidden = !mostra; if (mostra) vis++;
     }
-    cont.textContent = `${vis} de ${quests.length} mostradas`;
+    cont.textContent = T(`${vis} de ${quests.length} mostradas`, `${vis} of ${quests.length} shown`);
   }
   ftipo.onchange = () => { localStorage.setItem("ftipo", ftipo.value); aplicar(); };
   fesc.onchange = () => { localStorage.setItem("fesc", fesc.checked ? "1" : "0"); aplicar(); };
